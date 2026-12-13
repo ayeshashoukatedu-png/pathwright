@@ -1,0 +1,10 @@
+{
+  "name": "pathwright",
+  "private": true,
+  "type": "module",
+  "description": "Scripts only; the project has no runtime JavaScript dependencies.",
+  "scripts": {
+    "test:web": "node --test web/tests/*.test.js",
+    "serve": "python3 -m http.server 8080 --directory web"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 3,
+  "configurePresets": [
+    { "name": "native-debug",   "binaryDir": "build/native-debug",   "generator": "Ninja",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
+    { "name": "native-release", "binaryDir": "build/native-release", "generator": "Ninja",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
+    { "name": "native-asan",    "binaryDir": "build/native-asan",    "generator": "Ninja",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "PATHCORE_SANITIZE": "ON" } },
+    { "name": "wasm-release",   "binaryDir": "build/wasm-release",   "generator": "Ninja",
+      "toolchainFile": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "PATHCORE_BUILD_TESTS": "OFF" } },
+    { "name": "wasm-tests",     "binaryDir": "build/wasm-tests",     "generator": "Ninja",
+      "toolchainFile": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } }
+  ],
+  "buildPresets": [
+    { "name": "native-debug",   "configurePreset": "native-debug" },
+    { "name": "native-release", "configurePreset": "native-release" },
+    { "name": "native-asan",    "configurePreset": "native-asan" },
+    { "name": "wasm-release",   "configurePreset": "wasm-release", "targets": ["pathcore_wasm"] },
+    { "name": "wasm-tests",     "configurePreset": "wasm-tests",   "targets": ["pathcore_tests"] }
+  ],
+  "testPresets": [
+    { "name": "native-debug", "configurePreset": "native-debug", "output": { "outputOnFailure": true } },
+    { "name": "native-asan",  "configurePreset": "native-asan",  "output": { "outputOnFailure": true } }
+  ]
+}

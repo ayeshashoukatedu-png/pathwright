@@ -1,0 +1,7 @@
+build/
+web/engine/
+node_modules/
+.cache/
+compile_commands.json
+*.log
+.DS_Store

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pathwright · Graph and pathfinding visualizer</title>
+  <meta name="description" content="Dijkstra, A*, BFS and DFS running as C++ compiled to WebAssembly, with replayable traces, benchmarks and Race Mode.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@85..100,400..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="6" class="logo-bg"/><path d="M6 24h7v-8h6V8h7" class="logo-path"/><circle cx="6" cy="24" r="2.4" class="logo-dot"/></svg>
+    <span class="brand-name">Pathwright</span>
+  </div>
+  <label class="field inline"><span>Algorithm</span>
+    <select id="algorithm">
+      <option value="0">Dijkstra</option><option value="1" selected>A*</option>
+      <option value="2">Breadth-first search</option><option value="3">Depth-first search</option>
+    </select>
+  </label>
+  <div class="segmented" role="radiogroup" aria-label="View">
+    <button type="button" role="radio" id="mode-single" aria-checked="true">Single run</button>
+    <button type="button" role="radio" id="mode-race" aria-checked="false">Race mode</button>
+  </div>
+  <button type="button" id="theme" class="ghost" aria-label="Switch to light theme">Light</button>
+</header>
+
+<div id="engine-banner" class="banner" hidden></div>
+
+<div class="workspace">
+  <aside class="panel left" aria-label="Grid settings">
+    <section>
+      <h2>Grid</h2>
+      <div class="row2">
+        <label class="field"><span>Rows</span><input id="rows" type="number" min="3" max="256" value="24"></label>
+        <label class="field"><span>Columns</span><input id="cols" type="number" min="3" max="256" value="48"></label>
+      </div>
+      <button type="button" id="apply-size" class="wide">Resize grid</button>
+      <label class="check"><input id="diagonal" type="checkbox"> Allow diagonal moves</label>
+    </section>
+    <section>
+      <h2>Draw</h2>
+      <div class="tools" role="radiogroup" aria-label="Drawing tool">
+        <button type="button" role="radio" data-tool="wall" aria-checked="true">Walls</button>
+        <button type="button" role="radio" data-tool="weight" aria-checked="false">Weights</button>
+        <button type="button" role="radio" data-tool="erase" aria-checked="false">Erase</button>
+        <button type="button" role="radio" data-tool="start" aria-checked="false">Move start</button>
+        <button type="button" role="radio" data-tool="goal" aria-checked="false">Move destination</button>
+      </div>
+      <label class="field"><span>Weight of painted cells</span>
+        <select id="weight"><option>2</option><option selected>5</option><option>9</option><option>20</option></select>
+      </label>
+      <p class="hint">Drag on the grid. Keyboard: focus the grid, move with arrow keys, press Space to apply the tool.</p>
+    </section>
+    <section id="astar-options">
+      <h2>A* heuristic</h2>
+      <label class="field"><span>Distance estimate</span>
+        <select id="heuristic"><option value="0">Manhattan</option><option value="1">Euclidean</option><option value="2" selected>Octile</option></select>
+      </label>
+      <label class="field"><span>Heuristic weight</span>
+        <input id="hweight" type="number" min="1" max="10" step="0.5" value="1">
+      </label>
+      <p class="hint" id="heuristic-note"></p>
+    </section>
+    <section>
+      <h2>Generate</h2>
+      <label class="field"><span>Pattern</span>
+        <select id="generator"><option value="maze">Maze (perfect)</option><option value="scatter">Random obstacles</option></select>
+      </label>
+      <div id="scatter-options">
+        <label class="field"><span>Walls <output id="wall-density-out">25%</output></span><input id="wall-density" type="range" min="0" max="45" value="25"></label>
+        <label class="field"><span>Weighted cells <output id="weight-density-out">0%</output></span><input id="weight-density" type="range" min="0" max="50" value="0"></label>
+      </div>
+      <label class="field"><span>Seed</span><input id="seed" type="number" min="0" step="1" value="1"></label>
+      <button type="button" id="generate" class="wide">Generate</button>
+      <div class="row2">
+        <button type="button" id="clear-search">Clear search</button>
+        <button type="button" id="clear-walls">Clear walls</button>
+        <button type="button" id="clear-weights">Clear weights</button>
+        <button type="button" id="clear-all">Clear all</button>
+      </div>
+    </section>
+  </aside>
+
+  <main class="stage" aria-label="Visualization">
+    <div id="single-view" class="view">
+      <div id="grid-wrap" class="grid-wrap"><div id="grid-host" class="grid-host" tabindex="0" role="application" aria-label="Grid editor. Arrow keys move the cursor, Space applies the selected tool."></div></div>
+    </div>
+    <div id="race-view" class="view race" hidden></div>
+    <div class="legend" aria-label="Legend">
+      <span><i class="sw start"></i>Start</span><span><i class="sw goal"></i>Destination</span><span><i class="sw wall"></i>Wall</span>
+      <span><i class="sw weight"></i>Weighted</span><span><i class="sw frontier"></i>Frontier</span><span><i class="sw visited"></i>Expanded</span><span><i class="sw path"></i>Path</span>
+    </div>
+    <div class="playback">
+      <button type="button" id="run" class="primary">Run</button>
+      <button type="button" id="play" disabled>Play</button>
+      <button type="button" id="step-back" disabled aria-label="Step back">Back</button>
+      <button type="button" id="step-forward" disabled aria-label="Step forward">Step</button>
+      <button type="button" id="rewind" disabled>Rewind</button>
+      <label class="field inline grow"><span>Speed</span><input id="speed" type="range" min="0" max="100" value="55"></label>
+      <label class="field inline grow"><span>Position</span><input id="scrub" type="range" min="0" max="0" value="0" disabled></label>
+      <label id="race-mode-field" class="field inline" hidden><span>Race by</span>
+        <select id="race-mode"><option value="steps">Equal steps</option><option value="time">Measured engine time</option></select>
+      </label>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite">Loading the C++ engine…</p>
+  </main>
+
+  <aside class="panel right" aria-label="Algorithm details and live statistics">
+    <section>
+      <h2 id="info-name">A*</h2>
+      <p id="info-summary"></p>
+      <dl class="facts">
+        <dt>Guarantee</dt><dd id="info-guarantee"></dd>
+        <dt>Time</dt><dd id="info-time"></dd>
+        <dt>Space</dt><dd id="info-space"></dd>
+      </dl>
+      <p class="hint" id="info-note"></p>
+    </section>
+    <section>
+      <h2>Live statistics</h2>
+      <p id="optimality" class="badge" hidden></p>
+      <dl class="stats">
+        <dt>Step</dt><dd id="st-step">–</dd>
+        <dt>Expanded</dt><dd id="st-expanded">–</dd>
+        <dt>Discovered</dt><dd id="st-discovered">–</dd>
+        <dt>Frontier size</dt><dd id="st-frontier">–</dd>
+        <dt>Path moves</dt><dd id="st-moves">–</dd>
+        <dt>Path cost</dt><dd id="st-cost">–</dd>
+        <dt>Engine round trip</dt><dd id="st-roundtrip" title="Worker messaging plus a traced run. Not an algorithm benchmark.">–</dd>
+      </dl>
+    </section>
+  </aside>
+</div>
+
+<section class="dashboard" aria-label="Benchmark">
+  <div class="dash-head">
+    <h2>Benchmark</h2>
+    <button type="button" id="run-benchmark" class="primary">Benchmark all four</button>
+  </div>
+  <div id="benchmark-out"><p class="empty">Run a benchmark to compare compute time, expansions, path cost and memory on this exact grid. Race mode adds a verdict after the race.</p></div>
+</section>
+
+<script type="module">
+  import { start } from './js/main.js';
+  start();
+</script>
+</body>
+</html>
