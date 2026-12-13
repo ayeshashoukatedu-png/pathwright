@@ -11,11 +11,12 @@ jobs:
   native:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         preset: [native-debug, native-release, native-asan]
     steps:
       - uses: actions/checkout@v4
-      - run: pip install cmake ninja
+      - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }}
       - run: ctest --test-dir build/${{ matrix.preset }} --output-on-failure
@@ -33,13 +34,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: mymindstorm/setup-emsdk@v14
-        with: { version: 3.1.74, actions-cache-folder: emsdk-cache }
-      - run: pip install cmake ninja
-      - run: echo "EMSDK=$EMSDK" >> "$GITHUB_ENV"
-      # The same GoogleTest suite, compiled to WebAssembly and executed under Node (wasm32, libc++).
-      - run: cmake --preset wasm-tests && cmake --build --preset wasm-tests
-      - run: node build/wasm-tests/pathcore_tests.js
-      - run: cmake --preset wasm-release && cmake --build --preset wasm-release
+        with: { version: 7.0.5, actions-cache-folder: emsdk-cache }
+      - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build
+      - name: WASM test build and run
+        run: |
+          cmake --preset wasm-tests
+          cmake --build --preset wasm-tests
+          echo '{"type":"commonjs"}' > build/wasm-tests/package.json
+          node build/wasm-tests/pathcore_tests.js
+      - name: WASM release build
+        run: |
+          cmake --preset wasm-release
+          cmake --build --preset wasm-release
       - uses: actions/upload-pages-artifact@v3
         with: { path: web }
 
@@ -50,5 +56,6 @@ jobs:
     permissions: { pages: write, id-token: write }
     environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
     steps:
+      - uses: actions/configure-pages@v4
       - id: deployment
         uses: actions/deploy-pages@v4
